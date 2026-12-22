@@ -19,6 +19,10 @@ To build `g` at the root of this repository instead:
 go build -o g ./cmd/g
 ```
 
+```sh
+go run ./cmd/g i
+```
+
 ## Usage
 
 ```sh
