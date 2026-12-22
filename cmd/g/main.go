@@ -78,9 +78,7 @@ func downloadMigrateStub(stubURL string) ([]byte, error) {
 	}
 
 	source, err := io.ReadAll(response.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read migration stub: %w", err)
-	}
+	
 	return source, nil
 }
 
