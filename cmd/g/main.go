@@ -2,12 +2,15 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-
-	g "github.com/rahamatj/g"
+	"time"
 )
+
+const migrateStubURL = "https://raw.githubusercontent.com/rahamatj/g/main/cmd/migrate/main.go.stub"
 
 func main() {
 	args := os.Args[1:]
@@ -35,6 +38,10 @@ func main() {
 }
 
 func initializeMigrate(root string) error {
+	return initializeMigrateFrom(root, migrateStubURL)
+}
+
+func initializeMigrateFrom(root, stubURL string) error {
 	directory := filepath.Join(root, "cmd", "migrate")
 	if err := os.MkdirAll(directory, 0755); err != nil {
 		return fmt.Errorf("create migration directory: %w", err)
@@ -47,10 +54,34 @@ func initializeMigrate(root string) error {
 		return fmt.Errorf("check migration entry point: %w", err)
 	}
 
-	if err := os.WriteFile(path, g.MigrateMainStub, 0644); err != nil {
+	source, err := downloadMigrateStub(stubURL)
+	if err != nil {
+		return err
+	}
+
+	if err := os.WriteFile(path, source, 0644); err != nil {
 		return fmt.Errorf("create migration entry point: %w", err)
 	}
 	return nil
+}
+
+func downloadMigrateStub(stubURL string) ([]byte, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	response, err := client.Get(stubURL)
+	if err != nil {
+		return nil, fmt.Errorf("download migration stub: %w", err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("download migration stub: unexpected HTTP status %s", response.Status)
+	}
+
+	source, err := io.ReadAll(response.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read migration stub: %w", err)
+	}
+	return source, nil
 }
 
 func commandForArgs(args []string) (*exec.Cmd, error) {

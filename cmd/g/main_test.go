@@ -1,12 +1,13 @@
 package main
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
-
-	g "github.com/rahamatj/g"
 )
 
 func TestCommandForArgs(t *testing.T) {
@@ -70,13 +71,22 @@ func TestCommandForArgsRejectsInvalidArguments(t *testing.T) {
 }
 
 func TestInitializeMigrate(t *testing.T) {
+	const stub = "package main\n\nfunc main() {}\n"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/main.go.stub" {
+			t.Errorf("request path = %q, want /main.go.stub", r.URL.Path)
+		}
+		fmt.Fprint(w, stub)
+	}))
+	defer server.Close()
+
 	root := t.TempDir()
 	directory := filepath.Join(root, "cmd", "migrate")
 	if err := os.MkdirAll(directory, 0755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 
-	if err := initializeMigrate(root); err != nil {
+	if err := initializeMigrateFrom(root, server.URL+"/main.go.stub"); err != nil {
 		t.Fatalf("initializeMigrate() error = %v", err)
 	}
 
@@ -85,7 +95,7 @@ func TestInitializeMigrate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile() error = %v", err)
 	}
-	if string(got) != string(g.MigrateMainStub) {
+	if string(got) != stub {
 		t.Errorf("generated main.go does not match migration stub")
 	}
 
@@ -93,7 +103,7 @@ func TestInitializeMigrate(t *testing.T) {
 	if err := os.WriteFile(path, []byte(existing), 0644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	if err := initializeMigrate(root); err != nil {
+	if err := initializeMigrateFrom(root, server.URL+"/main.go.stub"); err != nil {
 		t.Fatalf("initializeMigrate() second call error = %v", err)
 	}
 
