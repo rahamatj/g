@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	g "github.com/rahamatj/g"
 )
 
 func main() {
@@ -45,13 +47,7 @@ func initializeMigrate(root string) error {
 		return fmt.Errorf("check migration entry point: %w", err)
 	}
 
-	stubPath := filepath.Join(directory, "main.go.stub")
-	source, err := os.ReadFile(stubPath)
-	if err != nil {
-		return fmt.Errorf("read migration stub: %w", err)
-	}
-
-	if err := os.WriteFile(path, source, 0644); err != nil {
+	if err := os.WriteFile(path, g.MigrateMainStub, 0644); err != nil {
 		return fmt.Errorf("create migration entry point: %w", err)
 	}
 	return nil

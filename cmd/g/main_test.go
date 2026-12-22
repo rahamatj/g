@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	g "github.com/rahamatj/g"
 )
 
 func TestCommandForArgs(t *testing.T) {
@@ -74,15 +76,6 @@ func TestInitializeMigrate(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 
-	const stub = `package main
-
-func main() {}
-`
-	stubPath := filepath.Join(directory, "main.go.stub")
-	if err := os.WriteFile(stubPath, []byte(stub), 0644); err != nil {
-		t.Fatalf("WriteFile() stub error = %v", err)
-	}
-
 	if err := initializeMigrate(root); err != nil {
 		t.Fatalf("initializeMigrate() error = %v", err)
 	}
@@ -92,7 +85,7 @@ func main() {}
 	if err != nil {
 		t.Fatalf("ReadFile() error = %v", err)
 	}
-	if string(got) != stub {
+	if string(got) != string(g.MigrateMainStub) {
 		t.Errorf("generated main.go does not match migration stub")
 	}
 
