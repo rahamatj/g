@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -62,5 +64,38 @@ func TestCommandForArgsRejectsInvalidArguments(t *testing.T) {
 		if _, err := commandForArgs(args); err == nil {
 			t.Errorf("commandForArgs(%v) returned nil error", args)
 		}
+	}
+}
+
+func TestInitializeMigrate(t *testing.T) {
+	root := t.TempDir()
+
+	if err := initializeMigrate(root); err != nil {
+		t.Fatalf("initializeMigrate() error = %v", err)
+	}
+
+	path := filepath.Join(root, "cmd", "migrate", "main.go")
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+	if string(got) != migrateMainSource {
+		t.Errorf("generated main.go does not match migration source")
+	}
+
+	const existing = "existing source"
+	if err := os.WriteFile(path, []byte(existing), 0644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+	if err := initializeMigrate(root); err != nil {
+		t.Fatalf("initializeMigrate() second call error = %v", err)
+	}
+
+	got, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("ReadFile() second call error = %v", err)
+	}
+	if string(got) != existing {
+		t.Errorf("initializeMigrate() replaced existing main.go")
 	}
 }
