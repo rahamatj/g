@@ -2,19 +2,14 @@ package main
 
 import (
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"time"
 )
-
-const migrateStubURL = "https://raw.githubusercontent.com/rahamatj/g/main/cmd/migrate/main.go.stub"
 
 func main() {
 	args := os.Args[1:]
-	if len(args) == 1 && args[0] == "i" {
+	if isInitializeArgs(args) {
 		if err := initializeMigrate("."); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -37,11 +32,15 @@ func main() {
 	}
 }
 
-func initializeMigrate(root string) error {
-	return initializeMigrateFrom(root, migrateStubURL)
+func isInitializeArgs(args []string) bool {
+	return len(args) == 2 && args[0] == "m" && args[1] == "i"
 }
 
-func initializeMigrateFrom(root, stubURL string) error {
+func initializeMigrate(root string) error {
+	return initializeMigrateWithSource(root, []byte(migrateStub))
+}
+
+func initializeMigrateWithSource(root string, source []byte) error {
 	directory := filepath.Join(root, "cmd", "migrate")
 	if err := os.MkdirAll(directory, 0755); err != nil {
 		return fmt.Errorf("create migration directory: %w", err)
@@ -54,45 +53,28 @@ func initializeMigrateFrom(root, stubURL string) error {
 		return fmt.Errorf("check migration entry point: %w", err)
 	}
 
-	source, err := downloadMigrateStub(stubURL)
-	if err != nil {
-		return err
-	}
-
 	if err := os.WriteFile(path, source, 0644); err != nil {
 		return fmt.Errorf("create migration entry point: %w", err)
 	}
 	return nil
 }
 
-func downloadMigrateStub(stubURL string) ([]byte, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
-	response, err := client.Get(stubURL)
-	if err != nil {
-		return nil, fmt.Errorf("download migration stub: %w", err)
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download migration stub: unexpected HTTP status %s", response.Status)
-	}
-
-	source, err := io.ReadAll(response.Body)
-	
-	return source, nil
-}
-
 func commandForArgs(args []string) (*exec.Cmd, error) {
 	if len(args) == 0 || args[0] != "m" {
-		return nil, fmt.Errorf("usage: g m <up|down|c> [name]")
+		return nil, fmt.Errorf("usage: g m <up|down|c|i> [name]")
 	}
 
 	migrationArgs := args[1:]
 	if len(migrationArgs) == 0 {
-		return nil, fmt.Errorf("usage: g m <up|down|c> [name]")
+		return nil, fmt.Errorf("usage: g m <up|down|c|i> [name]")
 	}
 
 	switch migrationArgs[0] {
+	case "i":
+		if len(migrationArgs) != 1 {
+			return nil, fmt.Errorf("usage: g m i")
+		}
+		return nil, fmt.Errorf("m i must be handled by main")
 	case "up", "down":
 		if len(migrationArgs) != 1 {
 			return nil, fmt.Errorf("usage: g m <up|down>")
@@ -111,7 +93,7 @@ func commandForArgs(args []string) (*exec.Cmd, error) {
 		), nil
 	default:
 		return nil, fmt.Errorf(
-			"unknown migration command %q; usage: g m <up|down|c> [name]",
+			"unknown migration command %q; usage: g m <up|down|c|i> [name]",
 			migrationArgs[0],
 		)
 	}

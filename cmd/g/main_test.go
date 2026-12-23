@@ -1,9 +1,8 @@
 package main
 
 import (
-	"fmt"
-	"net/http"
-	"net/http/httptest"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -56,6 +55,8 @@ func TestCommandForArgsRejectsInvalidArguments(t *testing.T) {
 	tests := [][]string{
 		nil,
 		{"m"},
+		{"i"},
+		{"m", "i", "extra"},
 		{"m", "up", "extra"},
 		{"m", "c"},
 		{"m", "c", "add_users", "extra"},
@@ -70,15 +71,26 @@ func TestCommandForArgsRejectsInvalidArguments(t *testing.T) {
 	}
 }
 
+func TestIsInitializeArgs(t *testing.T) {
+	tests := []struct {
+		args []string
+		want bool
+	}{
+		{args: []string{"m", "i"}, want: true},
+		{args: []string{"i"}, want: false},
+		{args: []string{"m", "i", "extra"}, want: false},
+		{args: []string{"m", "up"}, want: false},
+	}
+
+	for _, tt := range tests {
+		if got := isInitializeArgs(tt.args); got != tt.want {
+			t.Errorf("isInitializeArgs(%v) = %v, want %v", tt.args, got, tt.want)
+		}
+	}
+}
+
 func TestInitializeMigrate(t *testing.T) {
 	const stub = "package main\n\nfunc main() {}\n"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/main.go.stub" {
-			t.Errorf("request path = %q, want /main.go.stub", r.URL.Path)
-		}
-		fmt.Fprint(w, stub)
-	}))
-	defer server.Close()
 
 	root := t.TempDir()
 	directory := filepath.Join(root, "cmd", "migrate")
@@ -86,7 +98,7 @@ func TestInitializeMigrate(t *testing.T) {
 		t.Fatalf("MkdirAll() error = %v", err)
 	}
 
-	if err := initializeMigrateFrom(root, server.URL+"/main.go.stub"); err != nil {
+	if err := initializeMigrateWithSource(root, []byte(stub)); err != nil {
 		t.Fatalf("initializeMigrate() error = %v", err)
 	}
 
@@ -103,7 +115,7 @@ func TestInitializeMigrate(t *testing.T) {
 	if err := os.WriteFile(path, []byte(existing), 0644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	if err := initializeMigrateFrom(root, server.URL+"/main.go.stub"); err != nil {
+	if err := initializeMigrateWithSource(root, []byte(stub)); err != nil {
 		t.Fatalf("initializeMigrate() second call error = %v", err)
 	}
 
@@ -113,5 +125,11 @@ func TestInitializeMigrate(t *testing.T) {
 	}
 	if string(got) != existing {
 		t.Errorf("initializeMigrate() replaced existing main.go")
+	}
+}
+
+func TestMigrateStubIsValidGo(t *testing.T) {
+	if _, err := parser.ParseFile(token.NewFileSet(), "main.go", migrateStub, parser.AllErrors); err != nil {
+		t.Fatalf("migrateStub is invalid Go: %v", err)
 	}
 }

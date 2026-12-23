@@ -20,12 +20,13 @@ go build -o g ./cmd/g
 ```
 
 ```sh
-go run ./cmd/g i
+go run ./cmd/g m i
 ```
 
 ## Usage
 
 ```sh
+g m i
 g m up
 g m down
 g m c <migration-name>
