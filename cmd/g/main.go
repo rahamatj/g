@@ -42,7 +42,8 @@ func initializeMigrate(root string) error {
 
 func initializeMigrateWithSource(root string, source []byte) error {
 	directory := filepath.Join(root, "cmd", "migrate")
-	if err := os.MkdirAll(directory, 0755); err != nil {
+	migrationsDirectory := filepath.Join(directory, "migrations")
+	if err := os.MkdirAll(migrationsDirectory, 0755); err != nil {
 		return fmt.Errorf("create migration directory: %w", err)
 	}
 

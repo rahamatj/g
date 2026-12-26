@@ -111,6 +111,15 @@ func TestInitializeMigrate(t *testing.T) {
 		t.Errorf("generated main.go does not match migration stub")
 	}
 
+	migrationsDirectory := filepath.Join(directory, "migrations")
+	info, err := os.Stat(migrationsDirectory)
+	if err != nil {
+		t.Fatalf("Stat() migrations directory error = %v", err)
+	}
+	if !info.IsDir() {
+		t.Errorf("migrations path is not a directory")
+	}
+
 	const existing = "existing source"
 	if err := os.WriteFile(path, []byte(existing), 0644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
